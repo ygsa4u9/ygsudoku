@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스도쿠</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #0e0f11;
+  --surface:   #151618;
+  --surface2:  #1c1d20;
+  --surface3:  #242528;
+  --border:    #2a2b2f;
+  --border2:   #3a3b40;
+  --accent:    #c8a96e;
+  --accent2:   #8a7050;
+  --text:      #e8e4dc;
+  --text2:     #8a8680;
+  --text3:     #4a4844;
+  --given:     #c8a96e;
+  --error:     #c04040;
+  --error-bg:  rgba(192,64,64,0.12);
+  --sel-bg:    rgba(200,169,110,0.08);
+  --sel-ring:  rgba(200,169,110,0.35);
+  --peer-bg:   rgba(200,169,110,0.04);
+  --same-bg:   rgba(200,169,110,0.14);
+  --radius:    3px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2.5rem 1rem 3rem;
+  min-height: 100vh;
+}
+
+/* subtle grain */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.4;
+}
+
+.wrap { position: relative; z-index: 1; width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 1.75rem; }
+
+/* Header */
+.header { text-align: center; width: 100%; }
+.header h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 42px;
+  font-weight: 300;
+  color: var(--text);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.header-sub {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--text3);
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+
+/* Top bar */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.diff-btns { display: flex; gap: 6px; }
+.diff-btn {
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--text2);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.diff-btn:hover { border-color: var(--accent2); color: var(--text); }
+.diff-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(200,169,110,0.06); }
+
+.timer-area { display: flex; align-items: center; gap: 14px; }
+.timer { font-size: 15px; color: var(--text2); letter-spacing: 0.1em; min-width: 52px; text-align: right; }
+.new-btn {
+  padding: 6px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent2);
+  background: transparent;
+  color: var(--accent);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.new-btn:hover { background: rgba(200,169,110,0.08); }
+
+/* Board */
+.board-wrap {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 2px;
+  position: relative;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  width: 100%; height: 100%;
+  position: relative;
+}
+
+/* box grid lines via pseudo-element overlay */
+.board-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--accent2) 0, var(--accent2) 100%),
+    linear-gradient(var(--accent2) 0, var(--accent2) 100%),
+    linear-gradient(90deg, var(--accent2) 0, var(--accent2) 100%),
+    linear-gradient(90deg, var(--accent2) 0, var(--accent2) 100%);
+  background-size:
+    1px calc(100% / 9 * 3),
+    1px calc(100% / 9 * 3),
+    calc(100% / 9 * 3) 1px,
+    calc(100% / 9 * 3) 1px;
+  background-position:
+    calc(100% / 9 * 3 - 0.5px) 0,
+    calc(100% / 9 * 6 - 0.5px) 0,
+    0 calc(100% / 9 * 3 - 0.5px),
+    0 calc(100% / 9 * 6 - 0.5px);
+  background-repeat: no-repeat;
+  z-index: 2;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.1s;
+  font-size: clamp(13px, 2.8vw, 20px);
+  font-family: 'DM Mono', monospace;
+  font-weight: 400;
+  color: var(--text);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cell:nth-child(9n)   { border-right: none; }
+.cell:nth-last-child(-n+9) { border-bottom: none; }
+
+.cell.given { color: var(--given); font-weight: 500; cursor: default; }
+.cell.peer  { background: var(--peer-bg); }
+.cell.same  { background: var(--same-bg); }
+.cell.selected { background: var(--sel-bg); box-shadow: inset 0 0 0 1.5px var(--sel-ring); z-index: 1; }
+.cell.error { color: var(--error) !important; background: var(--error-bg) !important; }
+.cell.error.selected { box-shadow: inset 0 0 0 1.5px rgba(192,64,64,0.5); }
+
+.cell-notes {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  grid-template-rows: repeat(3,1fr);
+  width: 88%; height: 88%;
+  position: absolute;
+}
+.cell-note {
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(7px, 1.1vw, 9px);
+  color: var(--text3);
+  line-height: 1;
+}
+
+/* Number pad */
+.numpad {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+.num-key {
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  border: 1px solid var(--border2);
+  background: var(--surface2);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  font-size: clamp(13px, 2.5vw, 18px);
+  font-weight: 400;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.12s;
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+}
+.num-key:hover { border-color: var(--accent2); background: var(--surface3); }
+.num-key.done  { opacity: 0.22; pointer-events: none; }
+.num-key .rem  { font-size: clamp(7px, 1vw, 9px); color: var(--text3); line-height: 1; }
+
+/* Remaining strip */
+.remaining {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(9,1fr);
+  gap: 6px;
+}
+.rem-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 4px 6px;
+}
+.rem-digit {
+  font-family: 'DM Mono', monospace;
+  font-size: clamp(14px, 2.8vw, 19px);
+  color: var(--text);
+  font-weight: 400;
+  line-height: 1;
+}
+.rem-count {
+  font-size: 9px;
+  color: var(--text3);
+  letter-spacing: 0.05em;
+}
+.rem-item.done .rem-digit { color: var(--text3); }
+.rem-item.done .rem-count { color: var(--text3); opacity: 0.5; }
+.rem-bar-wrap { width: 100%; height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+.rem-bar { height: 100%; background: var(--accent); border-radius: 1px; transition: width 0.3s; }
+
+/* Controls row */
+.controls {
+  display: flex; gap: 8px; width: 100%;
+}
+.ctrl-btn {
+  flex: 1;
+  padding: 10px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border2);
+  background: var(--surface2);
+  color: var(--text2);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: all 0.12s;
+}
+.ctrl-btn:hover { color: var(--text); border-color: var(--border2); background: var(--surface3); }
+.ctrl-btn.active { color: var(--accent); border-color: var(--accent2); background: rgba(200,169,110,0.06); }
+
+/* Complete overlay */
+.complete-overlay {
+  position: fixed; inset: 0;
+  background: rgba(14,15,17,0.88);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 200;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.4s;
+}
+.complete-overlay.show { opacity: 1; pointer-events: all; }
+.complete-card {
+  background: var(--surface);
+  border: 1px solid var(--accent2);
+  border-radius: 6px;
+  padding: 3rem 3.5rem;
+  text-align: center;
+  transform: translateY(20px);
+  transition: transform 0.4s;
+}
+.complete-overlay.show .complete-card { transform: translateY(0); }
+.complete-card h2 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 36px;
+  font-weight: 300;
+  color: var(--accent);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.complete-card p { font-size: 12px; color: var(--text2); letter-spacing: 0.1em; margin-bottom: 1.5rem; }
+.complete-card button {
+  padding: 10px 28px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: background 0.15s;
+}
+.complete-card button:hover { background: rgba(200,169,110,0.1); }
+
+/* pulse animation for correct fill */
+@keyframes cellPop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.18); }
+  70%  { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+.cell.pop { animation: cellPop 0.28s ease; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <h1>Sudoku</h1>
+    <div class="header-sub">집중의 게임</div>
+  </div>
+
+  <div class="topbar">
+    <div class="diff-btns">
+      <button class="diff-btn active" onclick="setDiff('easy',this)">Easy</button>
+      <button class="diff-btn" onclick="setDiff('medium',this)">Medium</button>
+      <button class="diff-btn" onclick="setDiff('hard',this)">Hard</button>
+    </div>
+    <div class="timer-area">
+      <div class="timer" id="timer">0:00</div>
+      <button class="new-btn" onclick="newGame()">New Game</button>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="note-btn" onclick="toggleNote()">Notes</button>
+    <button class="ctrl-btn" onclick="eraseCell()">Erase</button>
+    <button class="ctrl-btn" onclick="hintCell()">Hint</button>
+    <button class="ctrl-btn" onclick="undoMove()">Undo</button>
+  </div>
+
+  <div class="numpad" id="numpad"></div>
+
+  <div class="remaining" id="remaining"></div>
+</div>
+
+<div class="complete-overlay" id="complete-overlay">
+  <div class="complete-card">
+    <h2>Complete</h2>
+    <p id="complete-msg">— 00:00 —</p>
+    <button onclick="newGame()">다시 하기</button>
+  </div>
+</div>
+
+<script>
+/* ── Sudoku engine ── */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function generateSolved(){
+  const grid=Array.from({length:9},()=>Array(9).fill(0));
+  function isValid(g,r,c,n){
+    for(let i=0;i<9;i++){if(g[r][i]===n||g[i][c]===n)return false}
+    const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(g[br+i][bc+j]===n)return false;
+    return true;
+  }
+  function solve(g){
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+      if(g[r][c]===0){
+        const nums=shuffle([1,2,3,4,5,6,7,8,9]);
+        for(const n of nums){if(isValid(g,r,c,n)){g[r][c]=n;if(solve(g))return true;g[r][c]=0;}}
+        return false;
+      }
+    }
+    return true;
+  }
+  solve(grid);
+  return grid;
+}
+
+function createPuzzle(solved,diff){
+  const removals={easy:35,medium:46,hard:55}[diff]||35;
+  const puzzle=solved.map(r=>[...r]);
+  let removed=0;
+  const cells=shuffle(Array.from({length:81},(_,i)=>i));
+  for(const idx of cells){
+    if(removed>=removals)break;
+    const r=Math.floor(idx/9),c=idx%9;
+    const backup=puzzle[r][c];
+    puzzle[r][c]=0;
+    if(hasUniqueSolution(puzzle))removed++;
+    else puzzle[r][c]=backup;
+  }
+  return puzzle;
+}
+
+function hasUniqueSolution(puzzle){
+  const g=puzzle.map(r=>[...r]);
+  let count=0;
+  function isValid(gr,r,c,n){
+    for(let i=0;i<9;i++){if(gr[r][i]===n||gr[i][c]===n)return false}
+    const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(gr[br+i][bc+j]===n)return false;
+    return true;
+  }
+  function solve(gr){
+    if(count>1)return;
+    for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+      if(gr[r][c]===0){
+        for(let n=1;n<=9;n++){if(isValid(gr,r,c,n)){gr[r][c]=n;solve(gr);gr[r][c]=0;}}
+        return;
+      }
+    }
+    count++;
+  }
+  solve(g);
+  return count===1;
+}
+
+/* ── State ── */
+let solution=[], puzzle=[], board=[], notes=[], selected=null;
+let noteMode=false, diff='easy';
+let timerInterval=null, seconds=0;
+let history=[];
+
+/* ── Init ── */
+function newGame(){
+  clearInterval(timerInterval);seconds=0;updateTimer();
+  solution=generateSolved();
+  puzzle=createPuzzle(solution,diff);
+  board=puzzle.map(r=>[...r]);
+  notes=Array.from({length:9},()=>Array.from({length:9},()=>new Set()));
+  selected=null; history=[];
+  noteMode=false;
+  document.getElementById('note-btn').classList.remove('active');
+  document.getElementById('complete-overlay').classList.remove('show');
+  renderBoard(); renderRemaining();
+  timerInterval=setInterval(()=>{seconds++;updateTimer();},1000);
+}
+
+function setDiff(d,el){
+  diff=d;
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  newGame();
+}
+
+/* ── Timer ── */
+function updateTimer(){
+  const m=Math.floor(seconds/60),s=seconds%60;
+  document.getElementById('timer').textContent=`${m}:${s.toString().padStart(2,'0')}`;
+}
+
+/* ── Render ── */
+function renderBoard(){
+  const boardEl=document.getElementById('board');
+  boardEl.innerHTML='';
+  for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    cell.dataset.r=r; cell.dataset.c=c;
+
+    const isGiven=puzzle[r][c]!==0;
+    const val=board[r][c];
+    const isError=val!==0&&val!==solution[r][c];
+
+    if(isGiven) cell.classList.add('given');
+    if(isError) cell.classList.add('error');
+
+    if(selected){
+      const [sr,sc]=selected;
+      if(r===sr&&c===sc) cell.classList.add('selected');
+      else if(r===sr||c===sc||
+        (Math.floor(r/3)===Math.floor(sr/3)&&Math.floor(c/3)===Math.floor(sc/3)))
+        cell.classList.add('peer');
+      if(val!==0&&val===board[sr][sc]&&!(r===sr&&c===sc)) cell.classList.add('same');
+    }
+
+    if(val!==0){
+      cell.textContent=val;
+    } else if(notes[r][c].size>0){
+      const noteGrid=document.createElement('div');
+      noteGrid.className='cell-notes';
+      for(let n=1;n<=9;n++){
+        const nd=document.createElement('div');
+        nd.className='cell-note';
+        nd.textContent=notes[r][c].has(n)?n:'';
+        noteGrid.appendChild(nd);
+      }
+      cell.appendChild(noteGrid);
+    }
+
+    cell.addEventListener('click',()=>selectCell(r,c));
+    boardEl.appendChild(cell);
+  }
+  renderNumpad();
+}
+
+function renderNumpad(){
+  const np=document.getElementById('numpad');
+  np.innerHTML='';
+  const rem=getRemainingCounts();
+  for(let n=1;n<=9;n++){
+    const btn=document.createElement('button');
+    btn.className='num-key'+(rem[n]===0?' done':'');
+    btn.innerHTML=`${n}<span class="rem">${rem[n]>0?rem[n]:''}</span>`;
+    btn.addEventListener('click',()=>inputNum(n));
+    np.appendChild(btn);
+  }
+}
+
+function renderRemaining(){
+  const el=document.getElementById('remaining');
+  el.innerHTML='';
+  const rem=getRemainingCounts();
+  for(let n=1;n<=9;n++){
+    const item=document.createElement('div');
+    item.className='rem-item'+(rem[n]===0?' done':'');
+    const pct=Math.round(((9-rem[n])/9)*100);
+    item.innerHTML=`
+      <div class="rem-digit">${n}</div>
+      <div class="rem-bar-wrap"><div class="rem-bar" style="width:${pct}%"></div></div>
+      <div class="rem-count">${rem[n]>0?rem[n]+'개 남음':'완성'}</div>
+    `;
+    el.appendChild(item);
+  }
+}
+
+function getRemainingCounts(){
+  const counts={};
+  for(let n=1;n<=9;n++)counts[n]=0;
+  for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+    const v=board[r][c];
+    if(v===0||v!==solution[r][c]) counts[solution[r][c]]++;
+  }
+  for(let n=1;n<=9;n++) counts[n]=Math.max(0,counts[n]);
+  return counts;
+}
+
+/* ── Interaction ── */
+function selectCell(r,c){
+  selected=[r,c];
+  renderBoard();
+}
+
+function inputNum(n){
+  if(!selected)return;
+  const [r,c]=selected;
+  if(puzzle[r][c]!==0)return;
+
+  if(noteMode){
+    if(board[r][c]!==0)return;
+    if(notes[r][c].has(n)) notes[r][c].delete(n);
+    else notes[r][c].add(n);
+  } else {
+    history.push({r,c,prev:board[r][c],prevNotes:new Set(notes[r][c])});
+    board[r][c]=n;
+    notes[r][c].clear();
+    // auto-clear notes in peers
+    for(let i=0;i<9;i++){
+      notes[r][i].delete(n);
+      notes[i][c].delete(n);
+    }
+    const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++) notes[br+i][bc+j].delete(n);
+
+    // pop animation
+    setTimeout(()=>{
+      const cellEl=document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+      if(cellEl){cellEl.classList.add('pop');setTimeout(()=>cellEl.classList.remove('pop'),300);}
+    },0);
+  }
+
+  renderBoard();
+  renderRemaining();
+  checkComplete();
+}
+
+function eraseCell(){
+  if(!selected)return;
+  const [r,c]=selected;
+  if(puzzle[r][c]!==0)return;
+  history.push({r,c,prev:board[r][c],prevNotes:new Set(notes[r][c])});
+  board[r][c]=0;
+  notes[r][c].clear();
+  renderBoard(); renderRemaining();
+}
+
+function hintCell(){
+  if(!selected)return;
+  const [r,c]=selected;
+  if(puzzle[r][c]!==0||board[r][c]===solution[r][c])return;
+  history.push({r,c,prev:board[r][c],prevNotes:new Set(notes[r][c])});
+  board[r][c]=solution[r][c];
+  notes[r][c].clear();
+  renderBoard(); renderRemaining(); checkComplete();
+}
+
+function undoMove(){
+  if(!history.length)return;
+  const {r,c,prev,prevNotes}=history.pop();
+  board[r][c]=prev;
+  notes[r][c]=new Set(prevNotes);
+  selected=[r,c];
+  renderBoard(); renderRemaining();
+}
+
+function toggleNote(){
+  noteMode=!noteMode;
+  document.getElementById('note-btn').classList.toggle('active',noteMode);
+}
+
+function checkComplete(){
+  for(let r=0;r<9;r++)for(let c=0;c<9;c++)if(board[r][c]!==solution[r][c])return;
+  clearInterval(timerInterval);
+  const m=Math.floor(seconds/60),s=seconds%60;
+  document.getElementById('complete-msg').textContent=`— ${m}:${s.toString().padStart(2,'0')} —`;
+  setTimeout(()=>document.getElementById('complete-overlay').classList.add('show'),400);
+}
+
+/* ── Keyboard ── */
+document.addEventListener('keydown',e=>{
+  if(e.key>='1'&&e.key<='9') inputNum(parseInt(e.key));
+  if(e.key==='Backspace'||e.key==='Delete') eraseCell();
+  if(e.key==='n'||e.key==='N') toggleNote();
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undoMove();}
+  if(!selected)return;
+  const [r,c]=selected;
+  if(e.key==='ArrowUp'&&r>0){selected=[r-1,c];renderBoard();}
+  if(e.key==='ArrowDown'&&r<8){selected=[r+1,c];renderBoard();}
+  if(e.key==='ArrowLeft'&&c>0){selected=[r,c-1];renderBoard();}
+  if(e.key==='ArrowRight'&&c<8){selected=[r,c+1];renderBoard();}
+});
+
+newGame();
+</script>
+</body>
+</html>
